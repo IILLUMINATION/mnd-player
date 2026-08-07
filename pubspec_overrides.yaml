@@ -1,0 +1,6 @@
+# Локальный override для тестов и разработки: вендорная копия
+# appflowy_editor 6.2.0 (патч onFocusReceived для Flutter master).
+# Файл не публикуется на pub.dev и игнорируется потребителями.
+dependency_overrides:
+  appflowy_editor:
+    path: ../../third_party/appflowy_editor

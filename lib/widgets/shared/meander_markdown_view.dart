@@ -50,6 +50,8 @@ class _MeanderMarkdownViewState extends State<MeanderMarkdownView> {
     // Единственная точка перехвата тапов по ссылкам в AppFlowy
     // (декоратор текста зовёт editorLaunchUrl, см. default_text_span_
     // decorator_for_attribute.dart: !editable => открыть сразу).
+    // Функция top-level: не привязана к инстансу — установка глобалки
+    // каждым вью не создаёт гонок и висячих замыканий.
     editorLaunchUrl = _handleHref;
   }
 
@@ -57,8 +59,14 @@ class _MeanderMarkdownViewState extends State<MeanderMarkdownView> {
   void didUpdateWidget(MeanderMarkdownView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.markdown != widget.markdown) {
-      _editorState.dispose();
+      final stale = _editorState;
       _editorState = _createEditorState(widget.markdown);
+      // Старый EditorState ещё держится services старого AppFlowyEditor,
+      // который AppFlowy НЕ умеет переключать (didUpdateWidget у него
+      // только переинициализирует renderer). Поэтому ребёнок ремоунтится
+      // по ключу в build, а старый стейт диспозим ПОСЛЕ кадра, когда
+      // старое поддерево гарантированно размонтировано.
+      WidgetsBinding.instance.addPostFrameCallback((_) => stale.dispose());
     }
   }
 
@@ -124,6 +132,9 @@ class _MeanderMarkdownViewState extends State<MeanderMarkdownView> {
     final scheme = Theme.of(context).colorScheme;
     final base = widget.baseStyle ?? const TextStyle();
     return AppFlowyEditor(
+      // Ремаунт при смене текста: AppFlowy не умеет переключать
+      // editorState через didUpdateWidget (services остаются на старом).
+      key: ValueKey(widget.markdown),
       editorState: _editorState,
       editable: false,
       autoFocus: false,
