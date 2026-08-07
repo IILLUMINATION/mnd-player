@@ -13,14 +13,12 @@ import 'package:mnd_player/providers/quest_provider.dart';
 import 'package:mnd_player/widgets/items/game_container_widget.dart';
 import 'package:mnd_player/widgets/items/modal_item_widget.dart';
 import 'package:mnd_player/widgets/glass.dart';
-import 'package:mnd_player/widgets/shared/markdown_color.dart';
+import 'package:mnd_player/widgets/shared/meander_markdown_view.dart';
 import 'package:mnd_player/widgets/shared/module_asset_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:markdown_widget/markdown_widget.dart';
 import 'package:photo_view/photo_view.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 typedef OnInputSubmitted = void Function(String variableName, String value);
 typedef OnTransition = void Function(String nodeId);
@@ -507,35 +505,6 @@ class TextItemWidget extends ConsumerWidget {
     this.fontFamily,
   });
 
-  String _extractNodeId(Uri uri) {
-    String candidate = '';
-    if (uri.host.isNotEmpty && uri.path.isNotEmpty) {
-      candidate = '${uri.host}${uri.path}';
-    } else if (uri.host.isNotEmpty) {
-      candidate = uri.host;
-    } else {
-      candidate = uri.path;
-    }
-    if (candidate.startsWith('/')) {
-      candidate = candidate.substring(1);
-    }
-    return Uri.decodeComponent(candidate);
-  }
-
-  Future<void> _handleLinkTap(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    if (uri.scheme.toLowerCase() == 'node') {
-      final nodeId = _extractNodeId(uri);
-      if (nodeId.isNotEmpty) {
-        onNavigateToNode(nodeId);
-      }
-      return;
-    }
-
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
   String _parseTextWithVariables(String text, GameStateNotifier notifier) {
     return text.replaceAllMapped(RegExp(r'\{([^}]+)\}'), (match) {
       final expression = match.group(1);
@@ -917,68 +886,8 @@ class TextItemWidget extends ConsumerWidget {
       fontFamily: fontFamily,
     );
 
-    final config = MarkdownConfig(
-      configs: [
-        PConfig(textStyle: baseMarkdownTextStyle),
-        const ListConfig(marginLeft: 20.0, marginBottom: 0.0),
-        H1Config(
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            fontFamily: fontFamily,
-          ),
-        ),
-        H2Config(
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            fontFamily: fontFamily,
-          ),
-        ),
-        H3Config(
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            fontFamily: fontFamily,
-          ),
-        ),
-        LinkConfig(
-          style: TextStyle(
-            color: Colors.cyanAccent,
-            decoration: TextDecoration.underline,
-            fontFamily: fontFamily,
-          ),
-          onTap: (url) => _handleLinkTap(url),
-        ),
-        const BlockquoteConfig(
-          textColor: Colors.white70,
-          sideColor: Colors.white70,
-        ),
-        CodeConfig(
-          style: TextStyle(
-            fontFamily: 'monospace',
-            color: Colors.white,
-            backgroundColor: Colors.transparent,
-          ),
-        ),
-      ],
-    );
-
-    CrossAxisAlignment crossAlign = CrossAxisAlignment.start;
-    if (textAlign == TextAlign.center) {
-      crossAlign = CrossAxisAlignment.center;
-    } else if (textAlign == TextAlign.end) {
-      crossAlign = CrossAxisAlignment.end;
-    }
-
-    final markdownGenerator = createColorMarkdownGenerator(
-      linesMargin: const EdgeInsets.symmetric(vertical: 2),
-    );
-    final markdownText = preserveMarkdownHardLineBreaks(parsedText);
-
+    // Тот же кодек, что и в редакторе: WYSIWYG-блоки, [color=#HEX],
+    // таблицы, code/link_preview/video — картинка «редактор ⇄ игра».
     Widget textContent = Container(
       width: isInsideRow ? null : double.infinity,
       padding: backgroundColor != null
@@ -988,17 +897,10 @@ class TextItemWidget extends ConsumerWidget {
         color: backgroundColor,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: DefaultTextStyle.merge(
+      child: MeanderMarkdownView(
+        markdown: parsedText,
+        baseStyle: baseMarkdownTextStyle,
         textAlign: textAlign,
-        style: baseMarkdownTextStyle,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: crossAlign,
-          children: markdownGenerator.buildWidgets(
-            markdownText,
-            config: config,
-          ),
-        ),
       ),
     );
 
@@ -2324,32 +2226,14 @@ class _ChatItemWidgetState extends ConsumerState<ChatItemWidget>
   }
 
   Widget _buildMessageText(String text) {
-    final config = MarkdownConfig(
-      configs: [
-        PConfig(
-          textStyle: TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            height: 1.3,
-            fontFamily: widget.fontFamily,
-          ),
-        ),
-        const ListConfig(marginLeft: 18.0, marginBottom: 0.0),
-        const BlockquoteConfig(
-          textColor: Colors.white70,
-          sideColor: Colors.white70,
-        ),
-      ],
-    );
-
-    final markdownText = preserveMarkdownHardLineBreaks(text);
-    final generator = createColorMarkdownGenerator(
-      linesMargin: const EdgeInsets.symmetric(vertical: 2),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: generator.buildWidgets(markdownText, config: config),
+    return MeanderMarkdownView(
+      markdown: text,
+      baseStyle: TextStyle(
+        color: Colors.white,
+        fontSize: 14,
+        height: 1.3,
+        fontFamily: widget.fontFamily,
+      ),
     );
   }
 

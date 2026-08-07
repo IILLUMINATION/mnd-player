@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'dart:convert';
 
 import 'package:mnd_player/screens/table_viewer_screen.dart';
+import 'package:mnd_player/widgets/shared/meander_markdown_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,6 +114,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   @override
   void initState() {
     super.initState();
+
+    // Read-only markdown-рендер перехватывает тапы по node:// ссылкам
+    // через глобальный editorLaunchUrl — направляем их в навигацию игры.
+    meanderNodeLinkHandler = (nodeId) => ref
+        .read(gameScreenProvider(widget.questId).notifier)
+        .loadNode(nodeId);
     
     // Ждем окончания анимации перехода, прежде чем грузить тяжелые данные
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -131,6 +138,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   void dispose() {
+    meanderNodeLinkHandler = null;
     _focusNode.dispose();
     _varsSearchController.dispose();
     super.dispose();

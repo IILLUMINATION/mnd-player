@@ -15,9 +15,12 @@ dependencies:
     path: ../mnd_core
   mnd_player_kit:
     path: ../mnd_player_kit
+  # Вендорная копия 6.2.0 лежит в third_party/appflowy_editor репозитория;
+  # потребители подключают её dependency_overrides (патч onFocusReceived
+  # для Flutter master). Сам пакет тянет официальную версию с pub.dev.
+  appflowy_editor: ^6.2.0
   flutter_riverpod: ^2.5.1
   audioplayers: ^6.0.0
-  markdown_widget: ^2.3.1
   photo_view: ^0.14.0
   url_launcher: ^6.2.6
   path_provider: ^2.0.15
