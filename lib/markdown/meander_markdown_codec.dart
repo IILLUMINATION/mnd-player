@@ -57,7 +57,7 @@ Node videoBlockNode({String? src, double? width}) {
 class MeanderColorInlineSyntax extends md.InlineSyntax {
   MeanderColorInlineSyntax()
       : super(
-          r'\[color=(#[0-9A-Fa-f]{6})\]([\s\S]*?)\[/color\]',
+          r'\[color=(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{8})\]([\s\S]*?)\[/color\]',
         );
 
   @override
@@ -387,9 +387,7 @@ String _encodeDelta(Delta delta) {
     final rawColor =
         ops[i].attributes?[AppFlowyRichTextKeys.textColor] as String?;
     // Старые данные могли хранить JSON-обёртку `"#FF0000"` — раскрываем.
-    final color = rawColor != null && rawColor.startsWith('"')
-        ? (jsonDecode(rawColor) as String?)
-        : rawColor;
+    final color = _normalizeColorHex(rawColor);
     if (color == null || color.isEmpty) {
       buffer.write(_encodeOp(ops[i]));
       i++;
@@ -397,9 +395,10 @@ String _encodeDelta(Delta delta) {
     }
     final group = <TextInsert>[];
     while (i < ops.length) {
-      final c = ops[i].attributes?[AppFlowyRichTextKeys.textColor] as String?;
-      final cc = c != null && c.startsWith('"') ? jsonDecode(c) as String? : c;
-      if (cc != color) {
+      final c = _normalizeColorHex(
+        ops[i].attributes?[AppFlowyRichTextKeys.textColor] as String?,
+      );
+      if (c != color) {
         break;
       }
       group.add(ops[i]);
@@ -412,6 +411,24 @@ String _encodeDelta(Delta delta) {
     buffer.write('[/color]');
   }
   return buffer.toString();
+}
+
+/// Приводит значение `font_color` из delta к каноничному `#RRGGBB[AA]`.
+///
+/// AppFlowy-тулбар/копипаст пишут `0xAARRGGBB` (см. [Color.toHex]),
+/// а формат разметки понимает только `#`-префикс — иначе цвет выпадал
+/// бы из regex при повторном парсинге. JSON-обёртка `"#FF0000"` от
+/// старых версий кодека раскрывается здесь же.
+String? _normalizeColorHex(String? raw) {
+  if (raw == null || raw.isEmpty) return raw;
+  var value = raw;
+  if (value.startsWith('"')) {
+    value = (jsonDecode(value) as String?) ?? value;
+  }
+  if (value.startsWith('0x') && value.length == 8 || value.startsWith('0x') && value.length == 10) {
+    return '#${value.substring(2)}';
+  }
+  return value;
 }
 
 String _encodeOp(TextInsert op) {
