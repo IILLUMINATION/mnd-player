@@ -5,6 +5,7 @@ import 'package:mnd_player/utils/file_storage.dart';
 import 'package:mnd_player/services/script_cache_service.dart';
 import 'package:mnd_player/providers/game_state_provider.dart';
 import 'package:mnd_player/widgets/glass.dart';
+import 'package:mnd_player/widgets/shared/meander_markdown_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -174,9 +175,9 @@ class _ModalItemWidgetState extends ConsumerState<ModalItemWidget>
                       maxHeight: MediaQuery.of(context).size.height * 0.4,
                     ),
                     child: SingleChildScrollView(
-                      child: SelectableText(
-                        content,
-                        style: TextStyle(
+                      child: MeanderMarkdownView(
+                        markdown: content,
+                        baseStyle: TextStyle(
                           color: Colors.white.withOpacity(0.9),
                           fontSize: 15,
                           height: 1.5,

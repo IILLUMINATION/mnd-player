@@ -148,4 +148,128 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  // Регрессия: раньше блок-стиль параграфа наследовал color из baseStyle
+  // (base.copyWith(color: null) его НЕ очищает) и декоратор combine
+  // затирал font_color из delta — в игре (baseStyle: белый) цветной
+  // текст [color=#HEX] отображался обычным белым.
+  group('с baseStyle (как в игре)', () {
+    final gameBaseStyle = TextStyle(
+      color: Colors.white,
+      fontSize: 16.0,
+      height: 1.35,
+      fontFamily: 'Roboto',
+    );
+
+    testWidgets('цвет не затирается белым из baseStyle', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MeanderMarkdownView(
+              markdown: '[color=#FF0000]красный[/color] обычный',
+              baseStyle: gameBaseStyle,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final spans = _renderedSpans(tester);
+      expect(
+        spans.any(
+          (s) => s.$1 == 'красный' && s.$2?.color == const Color(0xFFFF0000),
+        ),
+        isTrue,
+        reason: 'baseStyle затёр цвет: $spans',
+      );
+      expect(
+        spans.any(
+          (s) => s.$1 == ' обычный' && s.$2?.color != const Color(0xFFFF0000),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('жирный внутри цвета тоже переживает baseStyle', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MeanderMarkdownView(
+              markdown: '[color=#1AEDE1]**Инвентарь**[/color]',
+              baseStyle: gameBaseStyle,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final spans = _renderedSpans(tester);
+      expect(
+        spans.any(
+          (s) =>
+              s.$1 == 'Инвентарь' &&
+              s.$2?.color == const Color(0xFF1AEDE1) &&
+              s.$2?.fontWeight == FontWeight.w700,
+        ),
+        isTrue,
+        reason: 'baseStyle затёр цвет/жирность: $spans',
+      );
+    });
+
+    testWidgets('реальный текст ноды с todo и цветами', (tester) async {
+      // Точный текст из nodes.json (квест a0eb26a3, нода 1bd38924):
+      // абзацы разделены пустыми строками, цвет — внутри todo-строки
+      // и в обычных параграфах.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MeanderMarkdownView(
+              markdown: [
+                'апррапр',
+                '',
+                '',
+                'э',
+                '',
+                '',
+                '`ролролролролролро`',
+                '',
+                '',
+                '- [x] вап[color=#1E968A]пваап[/color]',
+                '',
+                '',
+                'ыав[color=#45C3B7]аывы[/color]',
+                '',
+                '',
+                '[color=#B3261E]tgfdfgdfgdfg[/color]',
+                '',
+              ].join('\n'),
+              baseStyle: gameBaseStyle,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final spans = _renderedSpans(tester);
+      // Проверенная строка: вендорный todo-билдер (одинаково в редакторе и
+      // игре) красит checked-айтем в grey + line-through — цвет не «теряется».
+      expect(
+        spans.any(
+          (s) =>
+              s.$1 == 'пваап' &&
+              s.$2?.decoration == TextDecoration.lineThrough,
+        ),
+        isTrue,
+        reason: 'checked-todo не получил strike: $spans',
+      );
+      // Обычные параграфы обязаны сохранить свои [color=#HEX].
+      for (final (text, color) in [
+        ('аывы', const Color(0xFF45C3B7)),
+        ('tgfdfgdfgdfg', const Color(0xFFB3261E)),
+      ]) {
+        expect(
+          spans.any((s) => s.$1 == text && s.$2?.color == color),
+          isTrue,
+          reason: '$text не найден с цветом $color: $spans',
+        );
+      }
+    });
+  });
 }

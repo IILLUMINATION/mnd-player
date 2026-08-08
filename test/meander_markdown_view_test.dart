@@ -88,4 +88,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('тап по node:// ссылке зовёт meanderNodeLinkHandler',
+      (tester) async {
+    final tapped = <String>[];
+    meanderNodeLinkHandler = (nodeId) => tapped.add(nodeId);
+    addTearDown(() => meanderNodeLinkHandler = null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MeanderMarkdownView(
+            markdown: 'обычный [нажми меня](node://abc-123) текст',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().contains('нажми меня'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tapped, ['abc-123'],
+        reason: 'тап по node:// ссылке не дошёл до обработчика');
+  });
 }

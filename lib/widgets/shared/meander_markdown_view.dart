@@ -28,8 +28,9 @@ class MeanderMarkdownView extends StatefulWidget {
   final String markdown;
 
   /// Базовый стиль текста (цвет/шрифт/размер). Цвет из [TextStyle] идёт
-  /// в общий стиль редактора, а не в конфигурацию блока — иначе он
-  /// затирал бы font_color из delta (цветной текст `[color=#HEX]`).
+  /// в общий стиль редактора (фолбэк для неокрашенных раннеров), а не
+  /// в конфигурацию блока — иначе он затирал бы font_color из delta
+  /// (цветной текст `[color=#HEX]`).
   final TextStyle? baseStyle;
 
   final TextAlign textAlign;
@@ -150,16 +151,25 @@ class _MeanderMarkdownViewState extends State<MeanderMarkdownView> {
         textStyleConfiguration: TextStyleConfiguration(
           text: base.copyWith(color: base.color ?? scheme.onSurface),
         ),
+      ).copyWith(
+        // Mobile-декоратор (дефолт EditorStyle.mobile) при тапе по ссылке
+        // зовёт safeLaunchUrl напрямую: node:// никуда не ведёт, и
+        // глобальный editorLaunchUrl (перехват node:// в _handleHref)
+        // вообще не вызывается. Десктопный декоратор идёт через
+        // editorLaunchUrl — он и нужен read-only вьюхе.
+        textSpanDecorator: defaultTextSpanDecoratorForAttribute,
       ),
       blockComponentBuilders: {
         ...standardBlockComponentBuilderMap,
         ParagraphBlockKeys.type: ParagraphBlockComponentBuilder(
           configuration: BlockComponentConfiguration(
-            // ВНИМАНИЕ: color здесь задавать нельзя — стиль применяется
-            // декоратором ПОСЛЕ атрибутов (updateTextStyle → combine) и
-            // затирал бы font_color из delta (цветной текст).
-            textStyle: (node, {textSpan}) => base.copyWith(
-              color: null,
+            // ВНИМАНИЕ: цвет здесь задавать НЕЛЬЗЯ ни в каком виде — стиль
+            // применяется декоратором ПОСЛЕ атрибутов (updateTextStyle →
+            // combine) и любой color (в т.ч. из baseStyle!) затирал бы
+            // font_color из delta (цветной текст). Поэтому берём baseStyle
+            // БЕЗ поля color: copyWith(color: null) его не очищает —
+            // null-аргумент означает «не трогать».
+            textStyle: (node, {textSpan}) => _styleWithoutColor(base).copyWith(
               fontSize: base.fontSize ?? 15,
               height: base.height ?? 1.5,
             ),
@@ -173,3 +183,30 @@ class _MeanderMarkdownViewState extends State<MeanderMarkdownView> {
     );
   }
 }
+
+/// Копия [style] без поля color.
+///
+/// [TextStyle.copyWith] не умеет «обнулить» свойство: null-аргумент
+/// означает «не трогать». А стиль блока накладывается декоратором
+/// поверх атрибутов delta (updateTextStyle → combine), поэтому любой
+/// унаследованный цвет (напр. белый из baseStyle игры) затирал бы
+/// `[color=#HEX]` в отрендеренном тексте.
+TextStyle _styleWithoutColor(TextStyle style) => TextStyle(
+      fontSize: style.fontSize,
+      height: style.height,
+      fontFamily: style.fontFamily,
+      fontFamilyFallback: style.fontFamilyFallback,
+      fontWeight: style.fontWeight,
+      fontStyle: style.fontStyle,
+      letterSpacing: style.letterSpacing,
+      wordSpacing: style.wordSpacing,
+      textBaseline: style.textBaseline,
+      decoration: style.decoration,
+      decorationColor: style.decorationColor,
+      decorationStyle: style.decorationStyle,
+      decorationThickness: style.decorationThickness,
+      shadows: style.shadows,
+      fontFeatures: style.fontFeatures,
+      fontVariations: style.fontVariations,
+      locale: style.locale,
+    );
