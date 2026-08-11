@@ -886,6 +886,32 @@ class TextItemWidget extends ConsumerWidget {
       fontFamily: fontFamily,
     );
 
+    // Быстрый путь: одна строка без markdown-синтаксиса рендерится обычным
+    // Text'ом идентично редактору — не тащим AppFlowyEditor (EditorState +
+    // services + Overlay) на каждую диалоговую строку. Именно эти редакторы
+    // делали первый кадр игры тяжёлым после интеграции markdown-вью.
+    if (_isPlainSingleLineText(parsedText)) {
+      Widget textContent = Container(
+        width: isInsideRow ? null : double.infinity,
+        padding: backgroundColor != null
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+            : EdgeInsets.zero,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          parsedText,
+          textAlign: textAlign,
+          style: baseMarkdownTextStyle,
+        ),
+      );
+      if (suppressInteractions) {
+        return IgnorePointer(child: textContent);
+      }
+      return textContent;
+    }
+
     // Тот же кодек, что и в редакторе: WYSIWYG-блоки, [color=#HEX],
     // таблицы, code/link_preview/video — картинка «редактор ⇄ игра».
     Widget textContent = Container(
@@ -2250,4 +2276,28 @@ class _ChatItemWidgetState extends ConsumerState<ChatItemWidget>
     }
     return _buildMessageContent();
   }
+}
+
+/// Синтаксис-сигналы markdown внутри строки: скобки ссылок/цвета, код,
+/// жирный/курсив/зачёркнутый, таблицы, заголовки, HTML-теги, escape-бэкслеш.
+final RegExp _inlineMarkdownSignal = RegExp(r'[\[\]`\*_~<>|#&\\]');
+
+/// Блочные сигналы в начале строки: списки, цитаты, заголовки, todo,
+/// код-блоки, разделители.
+final RegExp _blockMarkdownSignal = RegExp(
+  r'(^|\n)\s*(?:[-*+•]|\d+\.|>|#|```|---+|- \[[ xX]\])',
+  multiLine: true,
+);
+
+/// Текст без markdown-синтаксиса и переносов строк: обычный [Text]
+/// рендерит его идентично [MeanderMarkdownView] (стиль baseMarkdownTextStyle
+/// совпадает с дефолтным параграфом редактора), но без тяжёлого
+/// AppFlowyEditor. Ложное срабатывание сигнала безопасно (уйдём в редактор),
+/// опасен только пропуск — поэтому набор сигналов консервативный.
+bool _isPlainSingleLineText(String text) {
+  if (text.isEmpty) return true;
+  if (text.contains('\n')) return false;
+  if (_inlineMarkdownSignal.hasMatch(text)) return false;
+  if (_blockMarkdownSignal.hasMatch(text)) return false;
+  return true;
 }

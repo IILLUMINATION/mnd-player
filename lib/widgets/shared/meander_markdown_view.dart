@@ -73,6 +73,12 @@ class _MeanderMarkdownViewState extends State<MeanderMarkdownView> {
 
   @override
   void dispose() {
+    // Глобал держит замыкание на этот State (а с ним — EditorState с
+    // документом). Сбрасываем, только если он всё ещё указывает на нас,
+    // чтобы не отнять перехват у живого вью.
+    if (identical(editorLaunchUrl, _handleHref)) {
+      editorLaunchUrl = safeLaunchUrl;
+    }
     _editorState.dispose();
     super.dispose();
   }

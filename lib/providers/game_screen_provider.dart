@@ -420,6 +420,7 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
   }
 
   Future<void> initializeGameSession() async {
+    final sw = Stopwatch()..start();
     _log("Initializing session...");
     if (kIsWeb) {
       _isAudioBroken = true;
@@ -459,6 +460,7 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
       await _loadCustomFont();
 
       _log("Audio & Font initialized");
+      _log('  [Perf] initializeGameSession: total ${sw.elapsedMilliseconds}ms');
     } catch (e) {
       _log("⚠️ Init Error (Non-fatal): $e");
       _isAudioBroken = true;
@@ -488,11 +490,16 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
     String? startNodeId, {
     SaveSlot? saveSlot,
   }) async {
+    final sw = Stopwatch()..start();
     try {
       state = state.copyWith(isLoading: true, clearError: true);
       final config = await _readQuestConfigCached();
+      _log('  [Perf] loadInitialNode: config ${sw.elapsedMilliseconds}ms');
+      sw.reset();
 
       final variables = await _loadDefaultVariables(config: config);
+      _log('  [Perf] loadInitialNode: variables ${sw.elapsedMilliseconds}ms');
+      sw.reset();
       Map<String, dynamic> tablesJson = {};
 
       String targetNodeId;
@@ -507,6 +514,8 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
         tablesJson = await _loadDefaultTables(
           config: config,
         ); // Загружаем дефолтные таблицы
+        _log('  [Perf] loadInitialNode: tables ${sw.elapsedMilliseconds}ms');
+        sw.reset();
 
         if (startNodeId == null || startNodeId.isEmpty) {
           targetNodeId = config['startNodeId'] as String? ?? '';
@@ -525,7 +534,10 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
           .restoreState(variables: variables, tablesJson: tablesJson);
 
       await _ensureNodesCache();
+      _log('  [Perf] loadInitialNode: nodes cache ${sw.elapsedMilliseconds}ms');
+      sw.reset();
       await loadNode(targetNodeId);
+      _log('  [Perf] loadInitialNode: loadNode total ${sw.elapsedMilliseconds}ms');
     } catch (e, stack) {
       _log("Error in loadInitialNode: $e\n$stack");
       if (mounted) {
@@ -684,6 +696,7 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
 
   Future<void> loadNode(String nodeId) async {
     _log(">>> START LOAD NODE: '$nodeId'");
+    final sw = Stopwatch()..start();
     _loadingNodeId = nodeId;
     _isRevealing = false;
     _revealRequested = false;
@@ -703,9 +716,13 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
 
     try {
       await _ensureNodesCache();
+      _log('  [Perf] loadNode: nodes cache ${sw.elapsedMilliseconds}ms');
+      sw.reset();
       if (_nodesByIdCache?[nodeId] == null) {
         _nodesByIdCache = null;
         await _ensureNodesCache();
+        _log('  [Perf] loadNode: nodes cache retry ${sw.elapsedMilliseconds}ms');
+        sw.reset();
       }
       final rawNode = _nodesByIdCache?[nodeId];
       if (rawNode == null) {
@@ -716,6 +733,8 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
       // TemplateInstanceResolver (контент + декоративные поля берутся
       // из мастер-шаблона, локальные только id/x/y/chapterId).
       final resolvedNode = await _resolveNodeIfLinked(rawNode);
+      _log('  [Perf] loadNode: resolve ${sw.elapsedMilliseconds}ms');
+      sw.reset();
 
       _log("   Node loaded: ${resolvedNode.title}");
 
@@ -750,6 +769,8 @@ class GameScreenNotifier extends StateNotifier<GameScreenState> {
           presentationId: const Uuid().v4(),
         );
         _log("   UI State updated. Starting reveal...");
+        _log('  [Perf] loadNode: state+reveal ${sw.elapsedMilliseconds}ms');
+        sw.reset();
         revealNextItem();
       }
 
